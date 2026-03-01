@@ -1,0 +1,1058 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audio Studio Pro</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Space Grotesk', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #1a1a2e; }
+    ::-webkit-scrollbar-thumb { background: #4a4a6a; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #5a5a7a; }
+    
+    .waveform-canvas {
+      background: linear-gradient(180deg, rgba(99,102,241,0.1) 0%, rgba(99,102,241,0.05) 100%);
+    }
+    
+    .track-item {
+      transition: all 0.2s ease;
+    }
+    
+    .track-item:hover {
+      background: rgba(99,102,241,0.15);
+    }
+    
+    .btn-tool {
+      transition: all 0.15s ease;
+    }
+    
+    .btn-tool:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+    }
+    
+    .btn-tool:active {
+      transform: translateY(0);
+    }
+    
+    .slider-track {
+      -webkit-appearance: none;
+      background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%);
+      height: 4px;
+      border-radius: 2px;
+    }
+    
+    .slider-track::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      background: #fff;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+    
+    .meter-bar {
+      animation: meter-pulse 1.5s ease-in-out infinite;
+    }
+    
+    @keyframes meter-pulse {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    
+    .playhead {
+      animation: playhead-glow 2s ease-in-out infinite;
+    }
+    
+    @keyframes playhead-glow {
+      0%, 100% { box-shadow: 0 0 8px rgba(239,68,68,0.5); }
+      50% { box-shadow: 0 0 16px rgba(239,68,68,0.8); }
+    }
+    
+    .effect-card {
+      backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+    }
+    
+    .effect-card:hover {
+      transform: scale(1.02);
+      border-color: #6366f1;
+    }
+    
+    .timeline-grid {
+      background-image: 
+        linear-gradient(90deg, rgba(99,102,241,0.2) 1px, transparent 1px),
+        linear-gradient(rgba(99,102,241,0.1) 1px, transparent 1px);
+      background-size: 60px 40px;
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full bg-slate-950 text-white overflow-auto">
+  <div id="app" class="h-full flex flex-col">
+   <!-- Header -->
+   <header class="bg-slate-900/90 border-b border-slate-700/50 px-4 py-3 flex items-center justify-between flex-shrink-0">
+    <div class="flex items-center gap-4">
+     <div class="flex items-center gap-2">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
+       <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+       </svg>
+      </div>
+      <div>
+       <h1 id="project-title" class="text-lg font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">Audio Studio Pro</h1>
+       <p id="project-tagline" class="text-xs text-slate-400">Professional Audio Editing</p>
+      </div>
+     </div>
+    </div>
+    <div class="flex items-center gap-3">
+     <div class="flex items-center gap-2 bg-slate-800/50 rounded-lg px-3 py-1.5">
+      <span class="text-xs text-slate-400">BPM:</span> <input type="number" id="bpm-input" value="120" min="20" max="300" class="w-14 bg-transparent text-sm font-medium text-white text-center focus:outline-none mono">
+     </div>
+     <div class="flex items-center gap-2 bg-slate-800/50 rounded-lg px-3 py-1.5">
+      <span class="text-xs text-slate-400">Time Sig:</span> <select id="time-sig" class="bg-transparent text-sm font-medium text-white focus:outline-none cursor-pointer"> <option value="4/4">4/4</option> <option value="3/4">3/4</option> <option value="6/8">6/8</option> <option value="2/4">2/4</option> </select>
+     </div><button id="save-project" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+      </svg> Save </button>
+    </div>
+   </header><!-- Main Content -->
+   <div class="flex-1 flex overflow-hidden">
+    <!-- Left Sidebar - Tools -->
+    <aside class="w-16 bg-slate-900/50 border-r border-slate-700/50 flex flex-col items-center py-4 gap-2 flex-shrink-0">
+     <button class="btn-tool w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center" title="Selection Tool" data-tool="select">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+      </svg></button> <button class="btn-tool w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center" title="Cut Tool" data-tool="cut">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z" />
+      </svg></button> <button class="btn-tool w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center" title="Trim Tool" data-tool="trim">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7" />
+      </svg></button> <button class="btn-tool w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center" title="Zoom Tool" data-tool="zoom">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
+      </svg></button> <button class="btn-tool w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center" title="Draw Tool" data-tool="draw">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+      </svg></button>
+     <div class="w-8 h-px bg-slate-700 my-2"></div><button class="btn-tool w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center" title="Undo" id="undo-btn">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+      </svg></button> <button class="btn-tool w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center" title="Redo" id="redo-btn">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6" />
+      </svg></button>
+    </aside><!-- Center - Timeline & Tracks -->
+    <main class="flex-1 flex flex-col overflow-hidden">
+     <!-- Transport Controls -->
+     <div class="bg-slate-900/80 border-b border-slate-700/50 px-4 py-3 flex items-center justify-between flex-shrink-0">
+      <div class="flex items-center gap-3">
+       <button id="rewind-btn" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition-colors">
+        <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24">
+         <path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z" />
+        </svg></button> <button id="stop-btn" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition-colors">
+        <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24">
+         <rect x="6" y="6" width="12" height="12" rx="1" />
+        </svg></button> <button id="play-btn" class="w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 flex items-center justify-center transition-all shadow-lg shadow-indigo-500/30">
+        <svg id="play-icon" class="w-7 h-7 ml-1" fill="currentColor" viewbox="0 0 24 24">
+         <path d="M8 5v14l11-7z" />
+        </svg></button> <button id="forward-btn" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition-colors">
+        <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24">
+         <path d="M13 18V6l8.5 6-8.5 6zM4 18l8.5-6L4 6v12z" />
+        </svg></button> <button id="record-btn" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-red-600 flex items-center justify-center transition-colors">
+        <div class="w-4 h-4 rounded-full bg-red-500"></div></button>
+      </div>
+      <div class="flex items-center gap-6">
+       <div class="text-center">
+        <div id="time-display" class="text-2xl font-bold mono text-white">
+         00:00:00
+        </div>
+        <div class="text-xs text-slate-400">
+         Time
+        </div>
+       </div>
+       <div class="h-10 w-px bg-slate-700"></div>
+       <div class="text-center">
+        <div id="bars-display" class="text-2xl font-bold mono text-indigo-400">
+         1.1.1
+        </div>
+        <div class="text-xs text-slate-400">
+         Bars
+        </div>
+       </div>
+      </div>
+      <div class="flex items-center gap-4">
+       <div class="flex items-center gap-2">
+        <button id="loop-btn" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-indigo-600 flex items-center justify-center transition-colors" title="Loop">
+         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+         </svg></button> <button id="metronome-btn" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-indigo-600 flex items-center justify-center transition-colors" title="Metronome">
+         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+         </svg></button> <button id="snap-btn" class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center transition-colors" title="Snap to Grid">
+         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+         </svg></button>
+       </div>
+       <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg><input type="range" id="zoom-slider" min="10" max="200" value="100" class="slider-track w-24"> <span id="zoom-value" class="text-xs text-slate-400 w-8">100%</span>
+       </div>
+      </div>
+     </div><!-- Timeline Ruler -->
+     <div class="bg-slate-800/50 border-b border-slate-700/50 h-8 flex-shrink-0 flex">
+      <div class="w-52 flex-shrink-0 border-r border-slate-700/50"></div>
+      <div id="timeline-ruler" class="flex-1 relative overflow-hidden">
+       <div class="absolute inset-0 flex items-center">
+        <div class="flex mono text-xs text-slate-500">
+         <span class="w-[60px] text-center">0:00</span> <span class="w-[60px] text-center">0:05</span> <span class="w-[60px] text-center">0:10</span> <span class="w-[60px] text-center">0:15</span> <span class="w-[60px] text-center">0:20</span> <span class="w-[60px] text-center">0:25</span> <span class="w-[60px] text-center">0:30</span> <span class="w-[60px] text-center">0:35</span> <span class="w-[60px] text-center">0:40</span> <span class="w-[60px] text-center">0:45</span> <span class="w-[60px] text-center">0:50</span> <span class="w-[60px] text-center">0:55</span> <span class="w-[60px] text-center">1:00</span>
+        </div>
+       </div>
+       <div id="playhead-marker" class="playhead absolute top-0 bottom-0 w-0.5 bg-red-500 left-0 z-10"></div>
+      </div>
+     </div><!-- Tracks Area -->
+     <div class="flex-1 flex overflow-hidden">
+      <!-- Track List -->
+      <div id="track-list" class="flex-1 overflow-y-auto">
+       <!-- Empty State -->
+       <div id="empty-state" class="flex flex-col items-center justify-center h-full text-center px-8">
+        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 flex items-center justify-center mb-4">
+         <svg class="w-10 h-10 text-indigo-400" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+         </svg>
+        </div>
+        <h3 class="text-xl font-semibold text-white mb-2">Import Your Music</h3>
+        <p class="text-slate-400 mb-6 max-w-md">Upload audio files (MP3, WAV, FLAC, OGG) from your device to start editing. You can cut, trim, adjust volume, apply effects, and more!</p>
+        <div class="flex flex-col gap-3 w-full max-w-sm"><label id="upload-label" class="px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 rounded-xl font-medium transition-all shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+          </svg> Upload Audio File </label> <input type="file" id="audio-upload" accept="audio/*" class="hidden"> <button id="add-first-track" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 rounded-xl font-medium transition-all flex items-center justify-center gap-2 border border-slate-700">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg> Or Create Empty Track </button>
+        </div>
+       </div><!-- Tracks Container -->
+       <div id="tracks-container" class="hidden">
+        <!-- Tracks will be rendered here -->
+       </div>
+      </div>
+     </div><!-- Add Track Button -->
+     <div class="bg-slate-900/80 border-t border-slate-700/50 px-4 py-2 flex-shrink-0">
+      <button id="add-track-btn" class="w-full py-2 border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-lg text-slate-400 hover:text-indigo-400 transition-colors flex items-center justify-center gap-2">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+       </svg> Add New Track </button>
+     </div>
+    </main><!-- Right Sidebar - Effects & Mixer -->
+    <aside class="w-72 bg-slate-900/50 border-l border-slate-700/50 flex flex-col flex-shrink-0 overflow-hidden">
+     <!-- Tabs -->
+     <div class="flex border-b border-slate-700/50 flex-shrink-0">
+      <button class="flex-1 py-3 text-sm font-medium text-indigo-400 border-b-2 border-indigo-500 bg-indigo-500/10" data-tab="mixer">Mixer</button> <button class="flex-1 py-3 text-sm font-medium text-slate-400 hover:text-white transition-colors" data-tab="effects">Effects</button> <button class="flex-1 py-3 text-sm font-medium text-slate-400 hover:text-white transition-colors" data-tab="master">Master</button>
+     </div><!-- Tab Content -->
+     <div class="flex-1 overflow-y-auto p-4">
+      <!-- Mixer Tab -->
+      <div id="mixer-tab" class="space-y-4">
+       <div id="mixer-channels" class="space-y-3">
+        <p class="text-sm text-slate-400 text-center py-8">Add tracks to see mixer channels</p>
+       </div>
+      </div><!-- Effects Tab -->
+      <div id="effects-tab" class="hidden space-y-3">
+       <div class="effect-card bg-slate-800/50 border border-slate-700/50 rounded-xl p-3 cursor-pointer">
+        <div class="flex items-center gap-3 mb-2">
+         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+          </svg>
+         </div>
+         <div>
+          <h4 class="text-sm font-medium">Reverb</h4>
+          <p class="text-xs text-slate-400">Room ambience</p>
+         </div>
+        </div><input type="range" class="w-full slider-track" value="30">
+       </div>
+       <div class="effect-card bg-slate-800/50 border border-slate-700/50 rounded-xl p-3 cursor-pointer">
+        <div class="flex items-center gap-3 mb-2">
+         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-yellow-500 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+         </div>
+         <div>
+          <h4 class="text-sm font-medium">Compressor</h4>
+          <p class="text-xs text-slate-400">Dynamic control</p>
+         </div>
+        </div><input type="range" class="w-full slider-track" value="50">
+       </div>
+       <div class="effect-card bg-slate-800/50 border border-slate-700/50 rounded-xl p-3 cursor-pointer">
+        <div class="flex items-center gap-3 mb-2">
+         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+         </div>
+         <div>
+          <h4 class="text-sm font-medium">EQ</h4>
+          <p class="text-xs text-slate-400">Frequency shaping</p>
+         </div>
+        </div><input type="range" class="w-full slider-track" value="60">
+       </div>
+       <div class="effect-card bg-slate-800/50 border border-slate-700/50 rounded-xl p-3 cursor-pointer">
+        <div class="flex items-center gap-3 mb-2">
+         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+          </svg>
+         </div>
+         <div>
+          <h4 class="text-sm font-medium">Delay</h4>
+          <p class="text-xs text-slate-400">Echo effect</p>
+         </div>
+        </div><input type="range" class="w-full slider-track" value="25">
+       </div>
+       <div class="effect-card bg-slate-800/50 border border-slate-700/50 rounded-xl p-3 cursor-pointer">
+        <div class="flex items-center gap-3 mb-2">
+         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15.536a5 5 0 010-7.072m-2.828 9.9a9 9 0 010-12.728" />
+          </svg>
+         </div>
+         <div>
+          <h4 class="text-sm font-medium">Distortion</h4>
+          <p class="text-xs text-slate-400">Add grit</p>
+         </div>
+        </div><input type="range" class="w-full slider-track" value="15">
+       </div>
+       <div class="effect-card bg-slate-800/50 border border-slate-700/50 rounded-xl p-3 cursor-pointer">
+        <div class="flex items-center gap-3 mb-2">
+         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-500 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+          </svg>
+         </div>
+         <div>
+          <h4 class="text-sm font-medium">Chorus</h4>
+          <p class="text-xs text-slate-400">Thicken sound</p>
+         </div>
+        </div><input type="range" class="w-full slider-track" value="40">
+       </div>
+      </div><!-- Master Tab -->
+      <div id="master-tab" class="hidden">
+       <div class="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50">
+        <h4 class="text-sm font-medium mb-4 text-center">Master Output</h4>
+        <div class="flex justify-center gap-4 mb-4">
+         <div class="flex flex-col items-center">
+          <div class="w-6 h-32 bg-slate-900 rounded-full overflow-hidden flex flex-col-reverse">
+           <div class="meter-bar w-full bg-gradient-to-t from-green-500 via-yellow-500 to-red-500" style="height: 70%"></div>
+          </div><span class="text-xs text-slate-400 mt-2">L</span>
+         </div>
+         <div class="flex flex-col items-center">
+          <div class="w-6 h-32 bg-slate-900 rounded-full overflow-hidden flex flex-col-reverse">
+           <div class="meter-bar w-full bg-gradient-to-t from-green-500 via-yellow-500 to-red-500" style="height: 65%"></div>
+          </div><span class="text-xs text-slate-400 mt-2">R</span>
+         </div>
+        </div>
+        <div class="space-y-3">
+         <div>
+          <div class="flex justify-between text-xs text-slate-400 mb-1">
+           <span>Master Volume</span> <span id="master-vol-value">0 dB</span>
+          </div><input type="range" id="master-volume" class="w-full slider-track" min="-60" max="12" value="0">
+         </div>
+         <div>
+          <div class="flex justify-between text-xs text-slate-400 mb-1">
+           <span>Stereo Width</span> <span>100%</span>
+          </div><input type="range" class="w-full slider-track" value="100">
+         </div>
+         <div>
+          <div class="flex justify-between text-xs text-slate-400 mb-1">
+           <span>Limiter</span> <span>-0.3 dB</span>
+          </div><input type="range" class="w-full slider-track" value="97">
+         </div>
+        </div>
+       </div>
+       <div class="mt-4 space-y-2">
+        <button class="w-full py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2">
+         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+         </svg> Export Project </button> <button class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2">
+         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+         </svg> Export Settings </button>
+       </div>
+      </div>
+     </div>
+    </aside>
+   </div><!-- Toast Container -->
+   <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div><!-- Delete Confirmation Modal -->
+   <div id="delete-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+    <div class="bg-slate-800 rounded-2xl p-6 max-w-sm mx-4 border border-slate-700">
+     <h3 class="text-lg font-semibold mb-2">Delete Track?</h3>
+     <p class="text-slate-400 text-sm mb-4">This action cannot be undone. The track and all its contents will be permanently removed.</p>
+     <div class="flex gap-3">
+      <button id="cancel-delete" class="flex-1 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm font-medium transition-colors">Cancel</button> <button id="confirm-delete" class="flex-1 py-2 bg-red-600 hover:bg-red-500 rounded-lg text-sm font-medium transition-colors">Delete</button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Default configuration
+    const defaultConfig = {
+      project_name: 'Audio Studio Pro',
+      studio_tagline: 'Professional Audio Editing',
+      background_color: '#020617',
+      surface_color: '#1e293b',
+      text_color: '#f8fafc',
+      primary_action: '#6366f1',
+      secondary_action: '#64748b',
+      font_family: 'Space Grotesk',
+      font_size: 16
+    };
+
+    // Track colors palette
+    const trackColors = [
+      '#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f97316',
+      '#eab308', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6'
+    ];
+
+    // Application state
+    let tracks = [];
+    let isPlaying = false;
+    let currentTime = 0;
+    let playInterval = null;
+    let selectedTool = 'select';
+    let trackToDelete = null;
+    let recordCount = 0;
+
+    // Initialize SDKs
+    async function initializeApp() {
+      // Initialize Element SDK
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange: async (config) => {
+            document.getElementById('project-title').textContent = config.project_name || defaultConfig.project_name;
+            document.getElementById('project-tagline').textContent = config.studio_tagline || defaultConfig.studio_tagline;
+            
+            const fontFamily = config.font_family || defaultConfig.font_family;
+            document.body.style.fontFamily = `${fontFamily}, sans-serif`;
+          },
+          mapToCapabilities: (config) => ({
+            recolorables: [
+              {
+                get: () => config.background_color || defaultConfig.background_color,
+                set: (value) => window.elementSdk.setConfig({ background_color: value })
+              },
+              {
+                get: () => config.surface_color || defaultConfig.surface_color,
+                set: (value) => window.elementSdk.setConfig({ surface_color: value })
+              },
+              {
+                get: () => config.text_color || defaultConfig.text_color,
+                set: (value) => window.elementSdk.setConfig({ text_color: value })
+              },
+              {
+                get: () => config.primary_action || defaultConfig.primary_action,
+                set: (value) => window.elementSdk.setConfig({ primary_action: value })
+              },
+              {
+                get: () => config.secondary_action || defaultConfig.secondary_action,
+                set: (value) => window.elementSdk.setConfig({ secondary_action: value })
+              }
+            ],
+            borderables: [],
+            fontEditable: {
+              get: () => config.font_family || defaultConfig.font_family,
+              set: (value) => window.elementSdk.setConfig({ font_family: value })
+            },
+            fontSizeable: {
+              get: () => config.font_size || defaultConfig.font_size,
+              set: (value) => window.elementSdk.setConfig({ font_size: value })
+            }
+          }),
+          mapToEditPanelValues: (config) => new Map([
+            ['project_name', config.project_name || defaultConfig.project_name],
+            ['studio_tagline', config.studio_tagline || defaultConfig.studio_tagline]
+          ])
+        });
+      }
+
+      // Initialize Data SDK
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init({
+          onDataChanged: (data) => {
+            tracks = data;
+            recordCount = data.length;
+            renderTracks();
+            renderMixerChannels();
+          }
+        });
+        
+        if (!result.isOk) {
+          showToast('Failed to initialize data storage', 'error');
+        }
+      }
+
+      setupEventListeners();
+    }
+
+    // Show toast notification
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgColor = type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-indigo-600';
+      
+      toast.className = `${bgColor} text-white px-4 py-2 rounded-lg shadow-lg flex items-center gap-2 animate-fade-in`;
+      toast.innerHTML = `
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          ${type === 'success' 
+            ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>'
+            : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'}
+        </svg>
+        <span class="text-sm">${message}</span>
+      `;
+      
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Generate unique ID
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).substr(2);
+    }
+
+    // Format time in seconds to MM:SS
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // Generate waveform SVG path from audio data
+    function generateWaveformPath(color, track) {
+      let path = '';
+      let waveform = Array(100).fill(0.5);
+      
+      if (track && track.audioData) {
+        try {
+          waveform = decodeWaveformData(track.audioData);
+          // Resample to 100 points if needed
+          if (waveform.length !== 100) {
+            const newWaveform = [];
+            const step = waveform.length / 100;
+            for (let i = 0; i < 100; i++) {
+              const idx = Math.floor(i * step);
+              newWaveform.push(waveform[idx] || 0.5);
+            }
+            waveform = newWaveform;
+          }
+        } catch (e) {
+          waveform = Array(100).fill(0.5);
+        }
+      }
+      
+      for (let i = 0; i < waveform.length; i++) {
+        const x = (i / waveform.length) * 400;
+        const height = Math.max(5, Math.min(40, waveform[i] * 80));
+        const y = 30 - height / 2;
+        path += `<rect x="${x}" y="${y}" width="3.5" height="${height}" fill="${color}" opacity="0.8"/>`;
+      }
+      return path;
+    }
+
+    // Add new track
+    async function addTrack() {
+      if (recordCount >= 999) {
+        showToast('Maximum limit of 999 tracks reached', 'error');
+        return;
+      }
+
+      const trackNumber = tracks.length + 1;
+      const newTrack = {
+        id: generateId(),
+        name: `Track ${trackNumber}`,
+        audioData: '[]',
+        duration: 60,
+        volume: 80,
+        pan: 50,
+        muted: false,
+        solo: false,
+        color: trackColors[trackNumber % trackColors.length],
+        currentTime: 0,
+        startTime: 0,
+        endTime: 60,
+        createdAt: new Date().toISOString()
+      };
+
+      const result = await window.dataSdk.create(newTrack);
+      if (result.isOk) {
+        showToast(`Track ${trackNumber} added`);
+      } else {
+        showToast('Failed to add track', 'error');
+      }
+    }
+
+    // Update track
+    async function updateTrack(track, updates) {
+      const updatedTrack = { ...track, ...updates };
+      const result = await window.dataSdk.update(updatedTrack);
+      if (!result.isOk) {
+        showToast('Failed to update track', 'error');
+      }
+    }
+
+    // Delete track
+    async function deleteTrack(track) {
+      const result = await window.dataSdk.delete(track);
+      if (result.isOk) {
+        showToast('Track deleted');
+      } else {
+        showToast('Failed to delete track', 'error');
+      }
+    }
+
+    // Render tracks
+    function renderTracks() {
+      const emptyState = document.getElementById('empty-state');
+      const tracksContainer = document.getElementById('tracks-container');
+      
+      if (tracks.length === 0) {
+        emptyState.classList.remove('hidden');
+        tracksContainer.classList.add('hidden');
+        return;
+      }
+      
+      emptyState.classList.add('hidden');
+      tracksContainer.classList.remove('hidden');
+      
+      // Update existing tracks or create new ones
+      const existingTracks = new Map(
+        [...tracksContainer.children].map(el => [el.dataset.trackId, el])
+      );
+      
+      tracks.forEach((track, index) => {
+        if (existingTracks.has(track.__backendId)) {
+          updateTrackElement(existingTracks.get(track.__backendId), track, index);
+          existingTracks.delete(track.__backendId);
+        } else {
+          tracksContainer.appendChild(createTrackElement(track, index));
+        }
+      });
+      
+      existingTracks.forEach(el => el.remove());
+    }
+
+    // Create track element
+    function createTrackElement(track, index) {
+      const div = document.createElement('div');
+      div.className = 'track-item flex border-b border-slate-700/50';
+      div.dataset.trackId = track.__backendId;
+      updateTrackElement(div, track, index);
+      return div;
+    }
+
+    // Update track element
+    function updateTrackElement(element, track, index) {
+      element.innerHTML = `
+        <!-- Track Controls -->
+        <div class="w-52 flex-shrink-0 bg-slate-900/50 border-r border-slate-700/50 p-2">
+          <div class="flex items-center gap-2 mb-2">
+            <div class="w-3 h-8 rounded" style="background: ${track.color}"></div>
+            <input type="text" value="${track.name}" class="track-name bg-transparent text-sm font-medium flex-1 focus:outline-none focus:bg-slate-800 rounded px-1" data-track-id="${track.__backendId}">
+            <button class="delete-track w-6 h-6 rounded hover:bg-red-500/20 flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors" data-track-id="${track.__backendId}">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-1 mb-2">
+            <button class="mute-btn w-8 h-6 rounded text-xs font-bold ${track.muted ? 'bg-yellow-500 text-black' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}" data-track-id="${track.__backendId}">M</button>
+            <button class="solo-btn w-8 h-6 rounded text-xs font-bold ${track.solo ? 'bg-green-500 text-black' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}" data-track-id="${track.__backendId}">S</button>
+            <button class="w-6 h-6 rounded bg-slate-700 hover:bg-slate-600 flex items-center justify-center">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.636 18.364a9 9 0 010-12.728m12.728 0a9 9 0 010 12.728m-9.9-2.829a5 5 0 010-7.07m7.072 0a5 5 0 010 7.07M13 12a1 1 0 11-2 0 1 1 0 012 0z"/>
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="text-slate-400 w-6">Vol</span>
+            <input type="range" class="volume-slider flex-1 slider-track" min="0" max="100" value="${track.volume}" data-track-id="${track.__backendId}">
+            <span class="text-slate-400 w-8 text-right mono">${track.volume}%</span>
+          </div>
+          <div class="flex items-center gap-2 text-xs mt-1">
+            <span class="text-slate-400 w-6">Pan</span>
+            <input type="range" class="pan-slider flex-1 slider-track" min="0" max="100" value="${track.pan}" data-track-id="${track.__backendId}">
+            <span class="text-slate-400 w-8 text-right mono">${track.pan < 50 ? 'L' + (50 - track.pan) : track.pan > 50 ? 'R' + (track.pan - 50) : 'C'}</span>
+          </div>
+          <div class="flex items-center gap-2 text-xs mt-2 pt-2 border-t border-slate-700/50">
+            <span class="text-slate-400 w-6">Trim</span>
+            <div class="flex-1 flex gap-1">
+              <input type="number" class="trim-start w-14 bg-slate-800/50 rounded px-1 py-1 text-xs text-center" value="0" data-track-id="${track.__backendId}" step="0.1" min="0">
+              <span class="text-slate-500 text-xs">to</span>
+              <input type="number" class="trim-end w-14 bg-slate-800/50 rounded px-1 py-1 text-xs text-center" value="${track.endTime.toFixed(2)}" data-track-id="${track.__backendId}" step="0.1" min="0" max="${track.duration}">
+            </div>
+          </div>
+        </div>
+        
+        <!-- Waveform Area -->
+        <div class="flex-1 h-24 relative timeline-grid overflow-hidden">
+          <div class="absolute inset-y-2 left-4 right-4 rounded-lg overflow-hidden" style="background: linear-gradient(180deg, ${track.color}40 0%, ${track.color}20 100%); border: 1px solid ${track.color}60;">
+            <div class="absolute inset-0 flex items-center justify-center">
+              <svg class="w-full h-full opacity-60" preserveAspectRatio="none" viewBox="0 0 400 60">
+                ${generateWaveformPath(track.color, track)}
+              </svg>
+            </div>
+            <div class="absolute top-1 left-2 text-xs font-medium px-1.5 py-0.5 rounded" style="background: ${track.color}; color: white;">${track.name}</div>
+            <div class="absolute top-1 right-2 text-xs font-medium px-1.5 py-0.5 rounded bg-slate-900/80">${formatTime(track.duration)}</div>
+          </div>
+        </div>
+      `;
+      
+      // Attach event listeners
+      attachTrackListeners(element, track);
+    }
+
+    // Attach event listeners to track element
+    function attachTrackListeners(element, track) {
+      const nameInput = element.querySelector('.track-name');
+      nameInput.addEventListener('change', (e) => {
+        const trackData = tracks.find(t => t.__backendId === track.__backendId);
+        if (trackData) updateTrack(trackData, { name: e.target.value });
+      });
+
+      const deleteBtn = element.querySelector('.delete-track');
+      deleteBtn.addEventListener('click', () => {
+        trackToDelete = tracks.find(t => t.__backendId === track.__backendId);
+        document.getElementById('delete-modal').classList.remove('hidden');
+      });
+
+      const muteBtn = element.querySelector('.mute-btn');
+      muteBtn.addEventListener('click', () => {
+        const trackData = tracks.find(t => t.__backendId === track.__backendId);
+        if (trackData) updateTrack(trackData, { muted: !trackData.muted });
+      });
+
+      const soloBtn = element.querySelector('.solo-btn');
+      soloBtn.addEventListener('click', () => {
+        const trackData = tracks.find(t => t.__backendId === track.__backendId);
+        if (trackData) updateTrack(trackData, { solo: !trackData.solo });
+      });
+
+      const volumeSlider = element.querySelector('.volume-slider');
+      volumeSlider.addEventListener('input', (e) => {
+        const trackData = tracks.find(t => t.__backendId === track.__backendId);
+        if (trackData) updateTrack(trackData, { volume: parseInt(e.target.value) });
+      });
+
+      const panSlider = element.querySelector('.pan-slider');
+      panSlider.addEventListener('input', (e) => {
+        const trackData = tracks.find(t => t.__backendId === track.__backendId);
+        if (trackData) updateTrack(trackData, { pan: parseInt(e.target.value) });
+      });
+
+      const trimStart = element.querySelector('.trim-start');
+      trimStart.addEventListener('change', (e) => {
+        const trackData = tracks.find(t => t.__backendId === track.__backendId);
+        if (trackData) updateTrack(trackData, { startTime: parseFloat(e.target.value) });
+      });
+
+      const trimEnd = element.querySelector('.trim-end');
+      trimEnd.addEventListener('change', (e) => {
+        const trackData = tracks.find(t => t.__backendId === track.__backendId);
+        if (trackData) updateTrack(trackData, { endTime: parseFloat(e.target.value) });
+      });
+    }
+
+    // Generate waveform SVG path
+    function generateWaveformPath(color) {
+      let path = '';
+      const segments = 100;
+      for (let i = 0; i < segments; i++) {
+        const x = (i / segments) * 400;
+        const height = Math.random() * 40 + 10;
+        const y = 30 - height / 2;
+        path += `<rect x="${x}" y="${y}" width="3" height="${height}" fill="${color}" opacity="${0.5 + Math.random() * 0.5}"/>`;
+      }
+      return path;
+    }
+
+    // Render mixer channels
+    function renderMixerChannels() {
+      const container = document.getElementById('mixer-channels');
+      
+      if (tracks.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">Add tracks to see mixer channels</p>';
+        return;
+      }
+      
+      container.innerHTML = tracks.map(track => `
+        <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700/50">
+          <div class="flex items-center gap-2 mb-2">
+            <div class="w-2 h-2 rounded-full" style="background: ${track.color}"></div>
+            <span class="text-xs font-medium truncate flex-1">${track.name}</span>
+          </div>
+          <div class="flex justify-center gap-2 mb-2">
+            <div class="w-4 h-16 bg-slate-900 rounded-full overflow-hidden flex flex-col-reverse">
+              <div class="w-full bg-gradient-to-t from-green-500 via-yellow-500 to-red-500 transition-all" style="height: ${track.muted ? 0 : track.volume}%"></div>
+            </div>
+          </div>
+          <div class="text-center text-xs mono ${track.muted ? 'text-yellow-400' : 'text-slate-400'}">${track.muted ? 'MUTED' : track.volume + '%'}</div>
+        </div>
+      `).join('');
+    }
+
+    // Setup event listeners
+    function setupEventListeners() {
+      // Add track buttons
+      document.getElementById('add-track-btn').addEventListener('click', addTrack);
+      document.getElementById('add-first-track').addEventListener('click', addTrack);
+      
+      // Transport controls
+      document.getElementById('play-btn').addEventListener('click', togglePlay);
+      document.getElementById('stop-btn').addEventListener('click', stopPlayback);
+      document.getElementById('rewind-btn').addEventListener('click', () => seekTo(Math.max(0, currentTime - 5)));
+      document.getElementById('forward-btn').addEventListener('click', () => seekTo(currentTime + 5));
+      
+      // Tool buttons
+      document.querySelectorAll('[data-tool]').forEach(btn => {
+        btn.addEventListener('click', () => selectTool(btn.dataset.tool));
+      });
+      
+      // Tab buttons
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      
+      // Zoom slider
+      document.getElementById('zoom-slider').addEventListener('input', (e) => {
+        document.getElementById('zoom-value').textContent = e.target.value + '%';
+      });
+      
+      // Master volume
+      document.getElementById('master-volume').addEventListener('input', (e) => {
+        document.getElementById('master-vol-value').textContent = e.target.value + ' dB';
+      });
+      
+      // Delete modal
+      document.getElementById('cancel-delete').addEventListener('click', () => {
+        document.getElementById('delete-modal').classList.add('hidden');
+        trackToDelete = null;
+      });
+      
+      document.getElementById('confirm-delete').addEventListener('click', () => {
+        if (trackToDelete) {
+          deleteTrack(trackToDelete);
+          trackToDelete = null;
+        }
+        document.getElementById('delete-modal').classList.add('hidden');
+      });
+      
+      // Save project
+      document.getElementById('save-project').addEventListener('click', () => {
+        showToast('Project saved successfully');
+      });
+    }
+
+    // Toggle play/pause
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      const playIcon = document.getElementById('play-icon');
+      
+      if (isPlaying) {
+        playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+        startPlayback();
+      } else {
+        playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        pausePlayback();
+      }
+    }
+
+    // Start playback
+    function startPlayback() {
+      playInterval = setInterval(() => {
+        currentTime += 0.1;
+        updateTimeDisplay();
+        updatePlayhead();
+      }, 100);
+    }
+
+    // Pause playback
+    function pausePlayback() {
+      if (playInterval) {
+        clearInterval(playInterval);
+        playInterval = null;
+      }
+    }
+
+    // Stop playback
+    function stopPlayback() {
+      pausePlayback();
+      isPlaying = false;
+      currentTime = 0;
+      document.getElementById('play-icon').innerHTML = '<path d="M8 5v14l11-7z"/>';
+      updateTimeDisplay();
+      updatePlayhead();
+    }
+
+    // Seek to time
+    function seekTo(time) {
+      currentTime = Math.max(0, time);
+      updateTimeDisplay();
+      updatePlayhead();
+    }
+
+    // Update time display
+    function updateTimeDisplay() {
+      const minutes = Math.floor(currentTime / 60);
+      const seconds = Math.floor(currentTime % 60);
+      const ms = Math.floor((currentTime % 1) * 100);
+      document.getElementById('time-display').textContent = 
+        `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${String(ms).padStart(2, '0')}`;
+      
+      const bpm = parseInt(document.getElementById('bpm-input').value) || 120;
+      const beatsPerSecond = bpm / 60;
+      const totalBeats = currentTime * beatsPerSecond;
+      const bars = Math.floor(totalBeats / 4) + 1;
+      const beats = Math.floor(totalBeats % 4) + 1;
+      const ticks = Math.floor((totalBeats % 1) * 4) + 1;
+      document.getElementById('bars-display').textContent = `${bars}.${beats}.${ticks}`;
+    }
+
+    // Update playhead position
+    function updatePlayhead() {
+      const playhead = document.getElementById('playhead-marker');
+      const position = (currentTime / 60) * 780; // 60 seconds = full width
+      playhead.style.left = `${Math.min(position, 780)}px`;
+    }
+
+    // Select tool
+    function selectTool(tool) {
+      selectedTool = tool;
+      document.querySelectorAll('[data-tool]').forEach(btn => {
+        btn.classList.toggle('bg-indigo-600', btn.dataset.tool === tool);
+        btn.classList.toggle('bg-slate-800', btn.dataset.tool !== tool);
+      });
+    }
+
+    // Switch tab
+    function switchTab(tab) {
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('text-indigo-400', isActive);
+        btn.classList.toggle('border-b-2', isActive);
+        btn.classList.toggle('border-indigo-500', isActive);
+        btn.classList.toggle('bg-indigo-500/10', isActive);
+        btn.classList.toggle('text-slate-400', !isActive);
+      });
+      
+      document.getElementById('mixer-tab').classList.toggle('hidden', tab !== 'mixer');
+      document.getElementById('effects-tab').classList.toggle('hidden', tab !== 'effects');
+      document.getElementById('master-tab').classList.toggle('hidden', tab !== 'master');
+    }
+
+    // Initialize app
+    initializeApp();
+
+    // Audio file upload handler
+    let audioContext = null;
+    
+    function getAudioContext() {
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      return audioContext;
+    }
+
+    document.getElementById('audio-upload').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const isAudioFile = file.type.startsWith('audio/');
+      if (!isAudioFile) {
+        showToast('Please select a valid audio file', 'error');
+        return;
+      }
+
+      showToast('Processing audio file...');
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const audioCtx = getAudioContext();
+        const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+        
+        // Get waveform data
+        const waveformData = getWaveformData(audioBuffer);
+        
+        // Create new track
+        const trackNumber = tracks.length + 1;
+        const newTrack = {
+          id: generateId(),
+          name: file.name.replace(/\.[^/.]+$/, ''),
+          audioData: waveformData,
+          duration: audioBuffer.duration,
+          volume: 80,
+          pan: 50,
+          muted: false,
+          solo: false,
+          color: trackColors[trackNumber % trackColors.length],
+          currentTime: 0,
+          startTime: 0,
+          endTime: audioBuffer.duration,
+          createdAt: new Date().toISOString()
+        };
+
+        if (recordCount >= 999) {
+          showToast('Maximum limit of 999 tracks reached', 'error');
+          return;
+        }
+
+        const result = await window.dataSdk.create(newTrack);
+        if (result.isOk) {
+          showToast(`Track "${file.name}" imported successfully`);
+          document.getElementById('audio-upload').value = '';
+        } else {
+          showToast('Failed to import audio', 'error');
+        }
+      } catch (error) {
+        showToast('Error processing audio file: ' + error.message, 'error');
+        console.error('Audio processing error:', error);
+      }
+    });
+
+    // Get waveform visualization data
+    function getWaveformData(audioBuffer) {
+      const rawData = audioBuffer.getChannelData(0);
+      const samples = 256;
+      const blockSize = Math.floor(rawData.length / samples);
+      const waveform = [];
+      
+      for (let i = 0; i < samples; i++) {
+        let sum = 0;
+        for (let j = 0; j < blockSize; j++) {
+          sum += Math.abs(rawData[i * blockSize + j]);
+        }
+        waveform.push(sum / blockSize);
+      }
+      
+      return JSON.stringify(waveform);
+    }
+
+    // Decode waveform data for visualization
+    function decodeWaveformData(dataString) {
+      try {
+        return JSON.parse(dataString);
+      } catch {
+        return Array(100).fill(0.5);
+      }
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d57fd93825ab7e9',t:'MTc3MjM2NjMxMy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
